@@ -83,16 +83,19 @@ class DbHelper:
             self.conn.rollback()
             return
 
+#----------------------------------------------------------------------get member/get book-------------------------------------------------
 
-
-
-
-
-
-
+    def get_book_by_titile(self,title):
+        query = """select * from books where title = %s"""
+        values = (title,)
+        self.cursor.execute(query,values)
+        result = self.cursor.fetchone()
+        if result:
+            return Book(*result)
+        return None
+        
 
     
-#----------------------------------------------------------------------get member/get book-------------------------------------------------
     def get_all_member(self):
         query = """select * from members"""
         self.cursor.execute(query)

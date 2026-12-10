@@ -10,6 +10,10 @@ class Library:
 
     def add_book(self):
         title = input("enter title of the book:=")
+        existing_title = self.db.get_book_by_titile(title)
+        if existing_title:
+            print("Book is already present")
+            return 
         author = input("enter the author name:=")
         price = float(input("enter price of the book:="))
         total_copies = int(input("enter total number of copies:="))
@@ -23,6 +27,7 @@ class Library:
 
     def add_member(self):
         member_name = input("enter your name:-")
+    
         member_email = input("enter your email:-")
         while True:
             member_phone = input("enter your phone number:-")
@@ -201,8 +206,7 @@ per1 = Library()
 #     lib = Library()
 #     lib.menu()
 
-per1.borrow_book()
-
+per1.add_member()
 
 
 
