@@ -42,20 +42,46 @@ class DbHelper:
         title,
         author,
         price,
-        total_copies)
-            values(%s,%s,%s,%s)"""
+        total_copies,
+        available_copies)
+            values(%s,%s,%s,%s,%s)"""
 
-        values = (title,author,price,total_copies)
+        values = (title,author,price,total_copies,total_copies)
         self.cursor.execute(query,values)
         self.conn.commit()
         return self.cursor.lastrowid
 
     def add_borrow_record(self,book_id,member_id,issue_date):
-        query = "insert into borrow_records(book_id,member_id,issue_date,status) values (%s,%s,%s,%s)"
-        values = (book_id,member_id,issue_date,"Borrowed")
-        self.cursor.execute(query,values)
-        self.conn.commit()
-        return self.cursor.lastrowid
+        try:
+            query1 = """update books set available_copies = available_copies -1 where book_id = %s and available_copies >1 """
+            values = (book_id,)
+            self.cursor.execute(query1,values)
+            if self.cursor.rowcount==0:
+                self.conn.rollback()
+                return None
+            query1 = """
+        SELECT record_id
+        FROM borrow_records
+        WHERE book_id = %s
+        AND member_id = %s
+        AND status = 'Borrowed'
+        LIMIT 1
+        """
+
+            self.cursor.execute(query1, (book_id, member_id))
+            existing_record = self.cursor.fetchone()
+
+            if existing_record:
+                self.conn.rollback()
+                return "already_borrowed"
+            query = "insert into borrow_records(book_id,member_id,issue_date,status) values (%s,%s,%s,%s)"
+            values = (book_id,member_id,issue_date,"Borrowed")
+            self.cursor.execute(query,values)
+            self.conn.commit()
+            return self.cursor.lastrowid
+        except Exception:
+            self.conn.rollback()
+            return
 
 
 
@@ -85,6 +111,7 @@ class DbHelper:
         values = (member_id,)
         self.cursor.execute(query,values)
         result = self.cursor.fetchone()
+    
 
         if result:
             member = Member(result[0],result[1],result[2],result[3])
@@ -157,6 +184,39 @@ class DbHelper:
 
         else:
             return f"No book found with the book id -{book_id}"
+
+    def return_book(self,record_id,return_date):
+        # finding the borrow record
+        try:
+            query="""select * from borrow_records where record_id = %s"""
+            values = (record_id,)
+            self.cursor.execute(query,values)
+            record = self.cursor.fetchone()
+
+            if record is None:
+                self.conn.rollback()
+                return None
+            book_id=record[1]
+            status = record[5]
+
+            if status!="Borrowed":
+                self.conn.rollback()
+                return "book is already returned !!"
+            query1 = """ update borrow_records set status=%s,return_date=%s where record_id=%s"""
+            values = ("Returned",return_date,record_id)
+            self.cursor.execute(query1,values)
+
+
+            query2 = """update books set available_copies=available_copies+1 where book_id = %s"""
+            values = (book_id,)
+            self.cursor.execute(query2,values)
+            self.conn.commit()
+
+            return f"Book returned succesfully"
+        except Exception:
+            self.conn.rollback()
+            raise
+
 #-------------------------------------------------------------------------------------------------------------------------
     def update_book_price(self,book_id,new_price):
         query = """ update books set price = %s where book_id = %s"""

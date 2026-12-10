@@ -35,6 +35,14 @@ class Library:
         print("Member added succesfully")
         print("Generated member id :-",result)
 
+    def add_borrow_record(self):
+        book_id = int(input("enter the book_id:-"))
+        member_id = int(input("enter the member id:-"))
+        issue_date = date.today()
+        result = self.db.add_borrow_record(book_id,member_id,issue_date)
+        print('Borrow record added succesfully')
+        print('Generated record id :-',result)
+
     def borrow_book(self):
         book_id = int(input("enter book id:-"))
         member_id = int(input("enter member id:-"))
@@ -53,11 +61,18 @@ class Library:
         
         issue_date = date.today()
         result = self.db.add_borrow_record(book_id,member_id,issue_date)
+        if result=="already_borrowed":
+            print("Already borrowed sir")
+            return
         if result is None:
          print("Unable to borrow book. No copies available.")
         else:
             print("Book borrowed successfully!")
             print("Borrowing Record ID:", result)
+
+
+
+
     def get_all_borrow_records(self):
         result = self.db.get_all_borrow_records()
         for record in result:
@@ -90,6 +105,12 @@ class Library:
     def delete_member(self):
         member_id = int(input("enter the member id :- "))
         result = self.db.delete_member(member_id)
+        print(result)
+
+    def return_book(self):
+        record_id = int(input("enter borrowing record id:-"))
+        return_date = date.today()
+        result = self.db.return_book(record_id,return_date)
         print(result)
 
 
@@ -180,8 +201,7 @@ per1 = Library()
 #     lib = Library()
 #     lib.menu()
 
-per1.get_all_borrow_records()
-
+per1.borrow_book()
 
 
 
