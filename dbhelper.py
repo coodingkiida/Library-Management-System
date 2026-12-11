@@ -53,27 +53,45 @@ class DbHelper:
 
     def add_borrow_record(self,book_id,member_id,issue_date):
         try:
-            query1 = """update books set available_copies = available_copies -1 where book_id = %s and available_copies >1 """
+            #step 1:- Lock and check the book
+            query = "Select * from books where book_id = %s"
+            values = (book_id,)
+            self.cursor.execute(query,values)
+            result = self.cursor.fetchone()
+            if result is None:
+                self.conn.rollback()
+                return 1 #No book found with this book id
+            
+            # step 2:- checking if user is a member of library or not 
+            query = """select * from members where member_id = %s"""
+            self.cursor.execute(query,(member_id,))
+            result = self.cursor.fetchone()
+            if result is None:
+                self.conn.rollback()
+                return 2 # Member not found of libarary
+            query1 = """update books set available_copies = available_copies -1 where book_id = %s and available_copies >0 """
             values = (book_id,)
             self.cursor.execute(query1,values)
             if self.cursor.rowcount==0:
                 self.conn.rollback()
-                return None
+                return None # No book is available for borrowing 
+
+            #step 3 :- checking duplicate records 
             query1 = """
-        SELECT record_id
-        FROM borrow_records
-        WHERE book_id = %s
-        AND member_id = %s
-        AND status = 'Borrowed'
-        LIMIT 1
-        """
+                SELECT record_id
+                FROM borrow_records
+                WHERE book_id = %s
+                AND member_id = %s
+                AND status = 'Borrowed'
+                LIMIT 1
+                     """
 
             self.cursor.execute(query1, (book_id, member_id))
             existing_record = self.cursor.fetchone()
 
             if existing_record:
                 self.conn.rollback()
-                return "already_borrowed"
+                return 3 # book is already borrowed
             query = "insert into borrow_records(book_id,member_id,issue_date,status) values (%s,%s,%s,%s)"
             values = (book_id,member_id,issue_date,"Borrowed")
             self.cursor.execute(query,values)
@@ -82,6 +100,22 @@ class DbHelper:
         except Exception:
             self.conn.rollback()
             return
+
+
+    def add_book_copies(self, book_id, copies):
+        query = """
+        UPDATE books
+        SET total_copies = total_copies + %s,
+            available_copies = available_copies + %s
+        WHERE book_id = %s
+    """
+
+        self.cursor.execute(query, (copies, copies, book_id))
+        self.conn.commit()
+
+        return self.cursor.rowcount
+
+
 
 #----------------------------------------------------------------------get member/get book-------------------------------------------------
 
@@ -131,6 +165,33 @@ class DbHelper:
             books.append(book)
         return books
 
+    def get_borrowing_history_by_member(self, member_id):
+        query = """
+            SELECT
+                br.record_id,
+                b.title,
+                m.name,
+                br.issue_date,
+                br.return_date,
+                br.status
+            FROM borrow_records br
+            INNER JOIN books b
+                ON br.book_id = b.book_id
+            INNER JOIN members m
+                ON br.member_id = m.member_id
+            WHERE br.member_id = %s
+        """
+
+        self.cursor.execute(query, (member_id,))
+        result = self.cursor.fetchall()
+        if self.cursor.rowcount==0:
+            return 1
+        for record in result:
+            print(record)
+
+
+
+
     def get_all_borrow_records(self):
         query = """select * from borrow_records"""
         self.cursor.execute(query)
@@ -140,6 +201,33 @@ class DbHelper:
             res = BorrowRecord(row[0],row[1],row[2],row[3],row[4],row[5])
             records.append(res)
         return records
+
+    def get_issue_date(self,member_id):
+        query = """select issue_date from borrow_records where member_id = %s"""
+        self.cursor.execute(query,(member_id,))
+        result = self.cursor.fetchone()
+        return result[0]
+
+    def get_all_borrow_details(self):
+        query = """
+                    select br.record_id as Record_Id,
+                        b.title as Book_Title,
+                        m.name as Member_Name,
+                        br.issue_date as Issue_Date,
+                        br.status as Status
+                        from books b join borrow_records br 
+                        on
+                        b.book_id = br.book_id
+                        join members m 
+                        on 
+                        m.member_id = br.member_id
+                           """
+        self.cursor.execute(query)
+        result = self.cursor.fetchall()
+        if self.cursor.rowcount==0:
+            return "No record found"
+        for record in result:
+            print(record)
     
     def get_book_by_id(self,book_id):
         query = """select * from books where book_id = %s"""
@@ -198,13 +286,13 @@ class DbHelper:
 
             if record is None:
                 self.conn.rollback()
-                return None
+                return None # NO record id found for the book 
             book_id=record[1]
             status = record[5]
-
-            if status!="Borrowed":
+            
+            if status!="Borrowed" :
                 self.conn.rollback()
-                return "book is already returned !!"
+                return 1 #Book is already returned
             query1 = """ update borrow_records set status=%s,return_date=%s where record_id=%s"""
             values = ("Returned",return_date,record_id)
             self.cursor.execute(query1,values)
@@ -258,4 +346,6 @@ class DbHelper:
                 return f"phone number is updated succesfully"
             else:
                 return f"Member not found !!"
-        
+
+per1 = DbHelper()
+per1.get_issue_date(1)

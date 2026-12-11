@@ -22,8 +22,9 @@ class Library:
         book = Book(None,title,author,price,total_copies,available_copies)
 
         result = self.db.add_book(book.title,book.author,book.price,book.total_copies)
-        print("Book added succesfully")
-        print("Generated book id :-",result)
+        if result>0:
+            print("Book added succesfully")
+            print("Generated book id :-",result)
 
     def add_member(self):
         member_name = input("enter your name:-")
@@ -66,11 +67,15 @@ class Library:
         
         issue_date = date.today()
         result = self.db.add_borrow_record(book_id,member_id,issue_date)
-        if result=="already_borrowed":
+        if result==1:
             print("Already borrowed sir")
             return
         if result is None:
          print("Unable to borrow book. No copies available.")
+        elif result==2:
+            print("Member not found !!")
+        elif result==3:
+            print("Book is already borrowed !!")
         else:
             print("Book borrowed successfully!")
             print("Borrowing Record ID:", result)
@@ -98,7 +103,40 @@ class Library:
         else:
             print(result)
 
+    def get_all_borrow_details(self):
+        result = self.db.get_all_borrow_details()
+        print(result)
+
+    def get_all_borrow_details_by_member_id(self):
+        member_id = int(input("enter member id:-"))
+        result = self.db.get_borrowing_history_by_member(member_id)
+        if result==1:
+            print("No borrow record for the member !!")
+        else:
+            print(result)
+
+    def calculate_fine(self):
+        member_id = int(input("enter member id:-"))
+        issue_date = self.db.get_issue_date(member_id)
+        return_date = date.today()
+        borrowed_days = (return_date-issue_date).days
+        fine = 0
+
+        if borrowed_days>14:
+            late_days = borrowed_days - 14
+            fine = late_days * 5
+
+            print("Borrowed days:", borrowed_days)
+            print("Late days:", late_days)
+            print("Fine: ₹", fine)
+        else:
+            print("No Fine ..")
+            print("Availabe days to return:-",14-borrowed_days)
+            return
+        print("Fine :-")
+
     
+
     def get_all_books(self):
         books = self.db.get_all_books()
         if not books: # not keyword is used for empty list 
@@ -116,7 +154,12 @@ class Library:
         record_id = int(input("enter borrowing record id:-"))
         return_date = date.today()
         result = self.db.return_book(record_id,return_date)
-        print(result)
+        if result is None:
+            print("No record found for the book !!")
+        elif result==1:
+            print("Book is already returned !!")
+        else:
+            print(result)
 
 
     def delete_book(self):
@@ -141,6 +184,7 @@ class Library:
         if n=="3":
             name = input("enter the new phone:-")
             while True:
+                name = input("enter the new phone:-")
                 if name.isdigit() and len(name)==10:
                     break
                 else:
@@ -206,7 +250,8 @@ per1 = Library()
 #     lib = Library()
 #     lib.menu()
 
-per1.add_member()
+per1.calculate_fine()
+
 
 
 
